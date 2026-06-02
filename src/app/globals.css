@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/*
+  ─────────────────────────────────────────────────────────────
+  COLOR PSYCHOLOGY — Thrift / pre-loved fashion store
+  ─────────────────────────────────────────────────────────────
+  • Sage / forest GREEN  → trust, sustainability, eco, calm.
+      The core feeling we want for second-hand / "pre-loved".
+  • TERRACOTTA accent     → warmth, friendliness, gentle urgency.
+      Used only on CTAs ("Reserve", "Add to bag") to drive action.
+  • Warm CREAM background → premium, soft on the eyes, approachable.
+  • CHARCOAL ink          → readable, modern, not harsh black.
+  • AMBER                 → "almost gone" / sale urgency signals.
+  Rebrand by editing the --brand / --accent tokens below only.
+*/
+
+@theme {
+  /* Brand — sage green scale */
+  --color-brand-50: #f1f6f3;
+  --color-brand-100: #dcebe3;
+  --color-brand-200: #bcd8c9;
+  --color-brand-300: #8fbca6;
+  --color-brand-400: #5e9a80;
+  --color-brand-500: #3f7d64;
+  --color-brand-600: #2f5d50;
+  --color-brand-700: #274b41;
+  --color-brand-800: #213c35;
+  --color-brand-900: #1c322d;
+
+  /* Accent — terracotta scale (CTAs) */
+  --color-accent-50: #fdf3f0;
+  --color-accent-100: #fbe3db;
+  --color-accent-200: #f6c8b8;
+  --color-accent-300: #efa389;
+  --color-accent-400: #e8825f;
+  --color-accent-500: #e07a5f;
+  --color-accent-600: #c75a3e;
+  --color-accent-700: #a64530;
+  --color-accent-800: #883a2b;
+  --color-accent-900: #713328;
+
+  /* Neutrals — warm cream + charcoal */
+  --color-cream: #faf8f3;
+  --color-sand: #f1ece2;
+  --color-ink: #2b2b2b;
+  --color-muted: #6b6660;
+
+  /* Signals */
+  --color-amber: #d9971f;
+
+  /* Fonts (wired in layout.tsx) */
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  /* Radii */
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+}
+
+:root {
+  --background: var(--color-cream);
+  --foreground: var(--color-ink);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hide scrollbar on horizontal scroll strips while keeping it scrollable */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle entrance animation */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.4s ease-out both;
+}
