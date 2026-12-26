@@ -59,7 +59,7 @@ create index if not exists order_items_order_idx on public.order_items (order_id
 
 -- ════════════════════════════════════════════════════════════════
 --  ROW LEVEL SECURITY
---  • Public can READ products and CREATE a reservation (order).
+--  • Public can READ products and reserve them through reserve_items().
 --  • Only authenticated staff (logged-in users) can manage inventory
 --    and view/update orders.
 -- ════════════════════════════════════════════════════════════════
@@ -77,10 +77,8 @@ drop policy if exists "products_staff_all" on public.products;
 create policy "products_staff_all" on public.products
   for all to authenticated using (true) with check (true);
 
--- Orders: anyone can create a reservation
+-- Orders: buyers have no direct insert. They go through reserve_items() below.
 drop policy if exists "orders_public_insert" on public.orders;
-create policy "orders_public_insert" on public.orders
-  for insert with check (true);
 
 -- Orders: only staff can read / update / delete
 drop policy if exists "orders_staff_read" on public.orders;
@@ -91,14 +89,69 @@ drop policy if exists "orders_staff_update" on public.orders;
 create policy "orders_staff_update" on public.orders
   for update to authenticated using (true) with check (true);
 
--- Order items: anyone can insert (part of placing a reservation), staff can read
+-- Order items: written by reserve_items(), read by staff
 drop policy if exists "order_items_public_insert" on public.order_items;
-create policy "order_items_public_insert" on public.order_items
-  for insert with check (true);
 
 drop policy if exists "order_items_staff_read" on public.order_items;
 create policy "order_items_staff_read" on public.order_items
   for select to authenticated using (true);
+
+-- ════════════════════════════════════════════════════════════════
+--  RESERVATIONS
+--  Every piece exists once, so a bag is reserved whole or not at all.
+--  The row locks make a second buyer wait, then see the piece as taken.
+--  Titles and prices come from the products table, never from the buyer.
+-- ════════════════════════════════════════════════════════════════
+create or replace function public.reserve_items(
+  p_product_ids     uuid[],
+  p_buyer_name      text,
+  p_buyer_contact   text,
+  p_contact_method  text,
+  p_payment_method  text,
+  p_delivery_method text,
+  p_address         text default null,
+  p_note            text default null
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_ids      uuid[] := array(select distinct unnest(p_product_ids));
+  v_order_id uuid;
+  v_taken    text;
+begin
+  if cardinality(v_ids) = 0 then
+    raise exception 'Your bag is empty.' using errcode = 'P0001';
+  end if;
+  if coalesce(btrim(p_buyer_name), '') = '' or coalesce(btrim(p_buyer_contact), '') = '' then
+    raise exception 'Please enter your name and contact.' using errcode = 'P0001';
+  end if;
+
+  -- A fixed order stops two bags with the same pieces from deadlocking.
+  perform 1 from public.products where id = any (v_ids) order by id for update;
+
+  select string_agg(title, ', ' order by title) into v_taken
+  from public.products where id = any (v_ids) and status <> 'available';
+  if v_taken is not null then
+    raise exception 'Already reserved: %', v_taken using errcode = 'P0001';
+  end if;
+  if (select count(*) from public.products where id = any (v_ids)) <> cardinality(v_ids) then
+    raise exception 'An item in your bag is no longer listed.' using errcode = 'P0001';
+  end if;
+
+  insert into public.orders (buyer_name, buyer_contact, contact_method, payment_method, delivery_method, address, note, subtotal)
+  select btrim(p_buyer_name), btrim(p_buyer_contact), p_contact_method, p_payment_method, p_delivery_method,
+         nullif(btrim(p_address), ''), nullif(btrim(p_note), ''), sum(price)
+  from public.products where id = any (v_ids)
+  returning id into v_order_id;
+
+  insert into public.order_items (order_id, product_id, title, price, image)
+  select v_order_id, id, title, price, images[1] from public.products where id = any (v_ids);
+
+  update public.products set status = 'reserved' where id = any (v_ids);
+  return v_order_id;
+end $$;
+
+revoke all on function public.reserve_items from public;
+grant execute on function public.reserve_items to anon, authenticated;
 
 -- ════════════════════════════════════════════════════════════════
 --  STORAGE — product images bucket (public read, staff write)

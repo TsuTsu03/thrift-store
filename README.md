@@ -36,6 +36,12 @@ Open <http://localhost:3000>. The application falls back to built-in sample inve
 4. Create the seller account in Supabase Authentication.
 5. Update [src/lib/config.ts](src/lib/config.ts) with the store identity, contact details, payments, shipping, and reservation policy.
 
+### How a reservation works
+
+Each piece exists once, so `reserve_items()` in the schema claims a whole bag or nothing. It locks the product rows, takes titles and prices from the shop, writes the order and marks the pieces as reserved in one transaction. Buyers cannot write orders directly. If you set up a store before this function existed, run `supabase/schema.sql` again.
+
+`npm test` runs the schema on a local Postgres (PGlite) and covers 20 buyers asking for the same piece.
+
 For richer chatbot responses, the optional `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` environment variables can be configured server-side. Without them, the catalog-aware rule-based assistant remains available. Never commit real secrets.
 
 ## Commands
@@ -43,6 +49,7 @@ For richer chatbot responses, the optional `ANTHROPIC_API_KEY` and `ANTHROPIC_MO
 ```bash
 npm run dev
 npm run lint
+npm test
 npm run build
 npm start
 ```

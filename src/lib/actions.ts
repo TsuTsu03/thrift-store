@@ -26,8 +26,8 @@ export interface ReservationResult {
 }
 
 /**
- * Creates a reservation (order). With Supabase configured this writes to
- * the database and flags the items as "reserved". Without it, the call
+ * Creates a reservation (order). The database claims every item and writes the
+ * order in one transaction, or changes nothing. Without Supabase the call
  * succeeds in DEMO mode so the flow is fully clickable.
  */
 export async function createReservation(
@@ -37,62 +37,27 @@ export async function createReservation(
   if (!input.buyerName.trim() || !input.buyerContact.trim())
     return { ok: false, error: "Please enter your name and contact." };
 
-  const subtotal = input.items.reduce((s, i) => s + i.price, 0);
-
   if (!isSupabaseConfigured()) {
     return { ok: true, orderId: `DEMO-${Date.now().toString(36)}`, demo: true };
   }
 
-  try {
-    const supabase = await createClient();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reserve_items", {
+    p_product_ids: input.items.map((i) => i.id),
+    p_buyer_name: input.buyerName,
+    p_buyer_contact: input.buyerContact,
+    p_contact_method: input.contactMethod,
+    p_payment_method: input.paymentMethod,
+    p_delivery_method: input.deliveryMethod,
+    p_address: input.address ?? null,
+    p_note: input.note ?? null,
+  });
+  if (!error) return { ok: true, orderId: data };
 
-    const { data: order, error: orderErr } = await supabase
-      .from("orders")
-      .insert({
-        buyer_name: input.buyerName.trim(),
-        buyer_contact: input.buyerContact.trim(),
-        contact_method: input.contactMethod,
-        payment_method: input.paymentMethod,
-        delivery_method: input.deliveryMethod,
-        address: input.address?.trim() || null,
-        note: input.note?.trim() || null,
-        subtotal,
-        status: "pending",
-      })
-      .select("id")
-      .single();
-
-    if (orderErr || !order) throw orderErr ?? new Error("Order insert failed");
-
-    const { error: itemsErr } = await supabase.from("order_items").insert(
-      input.items.map((i) => ({
-        order_id: order.id,
-        product_id: i.id,
-        title: i.title,
-        price: i.price,
-        image: i.image,
-      }))
-    );
-    if (itemsErr) throw itemsErr;
-
-    // Flag reserved items so they show as held in the storefront.
-    await supabase
-      .from("products")
-      .update({ status: "reserved" })
-      .in(
-        "id",
-        input.items.map((i) => i.id)
-      )
-      .eq("status", "available");
-
-    return { ok: true, orderId: order.id };
-  } catch (e) {
-    return {
-      ok: false,
-      error:
-        e instanceof Error ? e.message : "Something went wrong. Please try again.",
-    };
-  }
+  // P0001 marks the messages reserve_items() writes for buyers.
+  if (error.code === "P0001") return { ok: false, error: error.message };
+  console.error("reserve_items failed", error.code);
+  return { ok: false, error: "We could not reserve your items. Please try again." };
 }
 
 /* ──────────────────────────────────────────────────────────────
