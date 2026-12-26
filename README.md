@@ -8,7 +8,7 @@ Thriftly is a mobile-first storefront template for Philippine pre-loved clothing
 - Product pages with images, measurements, condition notes, and availability
 - Reservation flow for one-of-a-kind items
 - Status cues for available, reserved, sold, and laundered pieces
-- A catalog-grounded English and Taglish shopping assistant
+- A catalog-grounded shopping assistant that replies in English and also understands Taglish questions
 
 ## Owner tools
 

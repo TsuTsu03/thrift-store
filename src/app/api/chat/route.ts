@@ -45,7 +45,7 @@ export async function POST(req: Request) {
 
   // Richer answers via Claude, still grounded in the live catalog.
   const system = `You are the friendly shopping assistant for "${storeConfig.name}", a Filipino pre-loved (thrift) clothing store.
-Tone: warm, concise, helpful. You may reply in English or Taglish to match the customer.
+Tone: warm, concise, helpful. Reply in clear, professional English. Understand Filipino and Taglish questions, and switch to Filipino only if the customer asks for it.
 Rules:
 - ONLY discuss items in the catalog below. Never invent products, sizes, or prices.
 - Prices are in PHP (₱). Mention exact prices when relevant.
